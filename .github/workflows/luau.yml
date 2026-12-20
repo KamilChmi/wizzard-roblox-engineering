@@ -1,0 +1,59 @@
+name: Luau scheduler
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            archive: luau-ubuntu.zip
+            cli: luau
+            analyzer: luau-analyze
+            digest: 1519e8c3913b7d99feee3bf08cc86d13829a9341d0a3e048238ab155c5e92231
+          - os: windows-2022
+            archive: luau-windows.zip
+            cli: luau.exe
+            analyzer: luau-analyze.exe
+            digest: c73d45ef71d09573aa85c6e4c9d5ed5ee78236e714abab7f26147104ae643641
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out the candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify the official Luau archive and run the suites
+        shell: pwsh
+        env:
+          LUAU_VERSION: '0.717'
+          LUAU_ARCHIVE: ${{ matrix.archive }}
+          LUAU_CLI: ${{ matrix.cli }}
+          LUAU_ANALYZER: ${{ matrix.analyzer }}
+          LUAU_SHA256: ${{ matrix.digest }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP $env:LUAU_ARCHIVE
+          $out = Join-Path $env:RUNNER_TEMP 'luau-verified'
+          $url = "https://github.com/luau-lang/luau/releases/download/$env:LUAU_VERSION/$env:LUAU_ARCHIVE"
+          Invoke-WebRequest -Uri $url -OutFile $package
+          if ((Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant() -cne $env:LUAU_SHA256) {
+            throw 'Luau release checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $package -DestinationPath $out
+          $cli = Join-Path $out $env:LUAU_CLI
+          $analyze = Join-Path $out $env:LUAU_ANALYZER
+          if ($IsLinux) {
+            chmod +x $cli $analyze
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          & $analyze src/elevator/Scheduler.luau tests/elevator/Scheduler.spec.luau examples/dispatch.luau
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli tests/elevator/Scheduler.spec.luau
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli examples/dispatch.luau
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
