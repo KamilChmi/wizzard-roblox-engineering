@@ -36,3 +36,7 @@ luau-analyze src/elevator/Scheduler.luau tests/elevator/Scheduler.spec.luau exam
 | `reset()` / `snapshot()` | Reset scheduling state or read a separate snapshot. |
 
 The tests run without Roblox Studio. This is a standalone policy, not the private MERIDIAN controller; cabin movement, networking and production assets stay outside the sample. See [the review's provenance](docs/provenance.md).
+
+### Join the conversation
+
+Follow WARSAW RACING gameplay and discuss the systems behind MERIDIAN in the [official WIZZARD Interactive Discord](https://discord.gg/K6xVHGqWfK).
